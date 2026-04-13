@@ -1,0 +1,27 @@
+package com.diao.diaopicturebacked.exception;
+
+import com.diao.diaopicturebacked.common.BaseResponse;
+import com.diao.diaopicturebacked.common.ResultUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * @return
+ */
+@RestControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(BusinessExcepion.class)
+    public BaseResponse<?> businessExceptionHandler(BusinessExcepion e) {
+        log.info("BusinessException", e);
+        return ResultUtils.error(e.getCode(),e.getMessage());
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public BaseResponse<?> runtimeExceptionHandler(RuntimeException e) {
+        log.error("RuntimeException", e);
+        return ResultUtils.error(ErrorCode.SYSTEM_ERROR);
+    }
+}
