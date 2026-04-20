@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
  * @return
  */
 @Configuration
-@MapperScan("com.yupi.yupicturebackend.mapper")
+@MapperScan("com.diao.diaopicturebacked.mapper")
 public class MyBatisPlusConfig {
 
     /**

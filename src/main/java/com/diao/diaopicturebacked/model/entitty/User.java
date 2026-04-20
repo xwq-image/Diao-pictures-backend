@@ -1,4 +1,4 @@
-package generator.domain;
+package com.diao.diaopicturebacked.model.entitty;
 
 import com.baomidou.mybatisplus.annotation.*;
 
