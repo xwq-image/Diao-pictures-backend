@@ -20,6 +20,7 @@ import com.diao.diaopicturebacked.service.SpaceService;
 import com.diao.diaopicturebacked.mapper.SpaceMapper;
 import com.diao.diaopicturebacked.service.UserService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
@@ -35,6 +36,9 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private TransactionTemplate transactionTemplate;
 
     @Override
     public void validSpace(Space space, boolean add) {
@@ -94,11 +98,14 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         }
         String lock = String.valueOf(userId).intern();
         synchronized (lock) {
-            boolean exists = this.lambdaQuery().eq(Space::getUserId, userId).exists();
-            ThrowUtils.throwIf(exists, ErrorCode.OPERATION_ERROR, "每个用户仅能有一个私有空间");
-            boolean result = this.save(space);
-            ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
-            return Optional.ofNullable(space.getId()).orElse(-1L);
+            Long newSpaceId = transactionTemplate.execute(status -> {
+                boolean exists = this.lambdaQuery().eq(Space::getUserId, userId).exists();
+                ThrowUtils.throwIf(exists, ErrorCode.OPERATION_ERROR, "每个用户仅能有一个私有空间");
+                boolean result = this.save(space);
+                ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+                return space.getId();
+            });
+            return Optional.ofNullable(newSpaceId).orElse(-1L);
         }
     }
 

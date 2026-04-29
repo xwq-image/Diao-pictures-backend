@@ -6,8 +6,10 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.diao.diaopicturebacked.Manager.CosManager;
 import com.diao.diaopicturebacked.Manager.upload.FilePictureUpload;
 import com.diao.diaopicturebacked.Manager.upload.UrlPictureUpload;
+import com.diao.diaopicturebacked.config.CosClientConfig;
 import com.diao.diaopicturebacked.exception.BusinessException;
 import com.diao.diaopicturebacked.exception.ErrorCode;
 import com.diao.diaopicturebacked.exception.ThrowUtils;
@@ -32,7 +34,9 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.BeanUtils;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
@@ -59,6 +63,15 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     @Resource
     private SpaceService spaceService;
+
+    @Resource
+    private CosManager cosManager;
+
+    @Resource
+    private CosClientConfig cosClientConfig;
+
+    @Resource
+    private TransactionTemplate transactionTemplate;
 
     @Override
     public PictureVO uploadPicture(Object inputSource, PictureUploadRequest pictureUploadRequest, User loginUser) {
@@ -134,8 +147,20 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             picture.setId(pictureId);
             picture.setEditTime(new Date());
         }
-        boolean result = this.saveOrUpdate(picture);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "上传照片失败");
+        Long finalSpaceId = spaceId;
+        transactionTemplate.execute(status -> {
+            boolean result = this.saveOrUpdate(picture);
+            ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "上传照片失败");
+            if (finalSpaceId != null) {
+                boolean update = spaceService.lambdaUpdate()
+                        .eq(com.diao.diaopicturebacked.model.entitty.Space::getId, finalSpaceId)
+                        .setSql("totalSize = totalSize + " + picture.getPicSize())
+                        .setSql("totalCount = totalCount + 1")
+                        .update();
+                ThrowUtils.throwIf(!update, ErrorCode.OPERATION_ERROR, "额度更新失败");
+            }
+            return picture;
+        });
         return PictureVO.objToVo(picture);
     }
 
@@ -231,21 +256,34 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Picture oldPicture = this.getById(pictureId);
         ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR);
         checkPictureAuth(loginUser, oldPicture);
-        boolean result = this.removeById(pictureId);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        transactionTemplate.execute(status -> {
+            boolean result = this.removeById(pictureId);
+            ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+            Long spaceId = oldPicture.getSpaceId();
+            if (spaceId != null) {
+                boolean update = spaceService.lambdaUpdate()
+                        .eq(com.diao.diaopicturebacked.model.entitty.Space::getId, spaceId)
+                        .setSql("totalSize = totalSize - " + oldPicture.getPicSize())
+                        .setSql("totalCount = totalCount - 1")
+                        .update();
+                ThrowUtils.throwIf(!update, ErrorCode.OPERATION_ERROR, "额度更新失败");
+            }
+            return true;
+        });
+        this.clearPictureFile(oldPicture);
     }
 
     @Override
     public void editPicture(PictureEditRequest pictureEditRequest, User loginUser) {
         Picture picture = new Picture();
         BeanUtils.copyProperties(pictureEditRequest, picture);
-        cn.hutool.json.JSONUtil.toJsonStr(pictureEditRequest.getTags());
         picture.setTags(cn.hutool.json.JSONUtil.toJsonStr(pictureEditRequest.getTags()));
         picture.setEditTime(new Date());
         this.validPicture(picture);
         long id = pictureEditRequest.getId();
         Picture oldPicture = this.getById(id);
         ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR);
+        picture.setSpaceId(oldPicture.getSpaceId());
         checkPictureAuth(loginUser, oldPicture);
         fillReviewParams(picture, loginUser);
         boolean result = this.updateById(picture);
@@ -368,6 +406,36 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
         if (StrUtil.isNotBlank(introduction)) {
             ThrowUtils.throwIf(introduction.length() > 800, ErrorCode.PARAMS_ERROR, "简介过长");
+        }
+    }
+
+    @Async
+    @Override
+    public void clearPictureFile(Picture oldPicture) {
+        String pictureUrl = oldPicture.getUrl();
+        long count = this.lambdaQuery()
+                .eq(Picture::getUrl, pictureUrl)
+                .count();
+        if (count > 1) {
+            return;
+        }
+        String host = cosClientConfig.getHost();
+        if (StrUtil.isNotBlank(pictureUrl) && pictureUrl.startsWith(host)) {
+            String key = pictureUrl.substring(host.length() + 1);
+            try {
+                cosManager.deleteObject(key);
+            } catch (Exception e) {
+                log.error("删除图片文件失败, key = {}", key, e);
+            }
+        }
+        String thumbnailUrl = oldPicture.getThumbnailUrl();
+        if (StrUtil.isNotBlank(thumbnailUrl) && thumbnailUrl.startsWith(host)) {
+            String thumbKey = thumbnailUrl.substring(host.length() + 1);
+            try {
+                cosManager.deleteObject(thumbKey);
+            } catch (Exception e) {
+                log.error("删除缩略图文件失败, key = {}", thumbKey, e);
+            }
         }
     }
 }

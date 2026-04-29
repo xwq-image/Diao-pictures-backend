@@ -36,4 +36,6 @@ public interface PictureService extends IService<Picture> {
     void editPicture(com.diao.diaopicturebacked.model.dto.picture.PictureEditRequest pictureEditRequest, User loginUser);
 
     void checkPictureAuth(User loginUser, Picture picture);
+
+    void clearPictureFile(Picture oldPicture);
 }
