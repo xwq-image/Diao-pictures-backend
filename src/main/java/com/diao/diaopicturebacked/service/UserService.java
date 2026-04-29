@@ -1,7 +1,9 @@
 package com.diao.diaopicturebacked.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.diao.diaopicturebacked.model.dto.picture.PictureQueryRequest;
 import com.diao.diaopicturebacked.model.dto.user.UserQueryRequest;
+import com.diao.diaopicturebacked.model.entitty.Picture;
 import com.diao.diaopicturebacked.model.entitty.User;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.diao.diaopicturebacked.model.vo.UserLoginVO;
@@ -85,4 +87,16 @@ public interface UserService extends IService<User> {
      * @return
      */
     QueryWrapper<User> getQueryWrapper(UserQueryRequest userQueryRequest);
+
+
+    /**
+     * 是否为管理员
+     *
+     * @param user
+     * @return
+     */
+    boolean isAdmin(User user);
+
+
+
 }

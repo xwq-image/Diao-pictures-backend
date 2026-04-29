@@ -1,9 +1,8 @@
 package com.diao.diaopicturebacked.aop;
 
 import com.diao.diaopicturebacked.annotation.AuthCheck;
-import com.diao.diaopicturebacked.exception.BusinessExcepion;
+import com.diao.diaopicturebacked.exception.BusinessException;
 import com.diao.diaopicturebacked.exception.ErrorCode;
-import com.diao.diaopicturebacked.exception.ThrowUtils;
 import com.diao.diaopicturebacked.model.entitty.User;
 import com.diao.diaopicturebacked.model.enums.UserRoleEnum;
 import com.diao.diaopicturebacked.service.UserService;
@@ -45,11 +44,11 @@ public class AuthItercepter {
         UserRoleEnum userRoleEnum = UserRoleEnum.getEunmByValue(loginUser.getUserRole());
         //没有权限，拒绝
         if (userRoleEnum == null){
-         throw new BusinessExcepion(ErrorCode.NO_AUTH_ERROR);
+         throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         //必须有管理员的权限
         if (UserRoleEnum.ADMIN.equals(userRoleEnum) && !UserRoleEnum.ADMIN.equals(mustRoleEnum)){
-            throw new BusinessExcepion(ErrorCode.NO_AUTH_ERROR);
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         //通过权限
         return joinPoint.proceed();

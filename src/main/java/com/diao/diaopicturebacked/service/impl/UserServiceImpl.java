@@ -7,7 +7,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.diao.diaopicturebacked.exception.BusinessExcepion;
+import com.diao.diaopicturebacked.exception.BusinessException;
 import com.diao.diaopicturebacked.exception.ErrorCode;
 import com.diao.diaopicturebacked.exception.ThrowUtils;
 import com.diao.diaopicturebacked.model.dto.user.UserQueryRequest;
@@ -44,21 +44,21 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     public long userRegister(String userAccount, String password, String checkPassword) {
         //1.校验
         if (StrUtil.hasBlank(userAccount, password, checkPassword)) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "参数为空");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "参数为空");
         }
         if (userAccount.length() < 4) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "用户账号过短");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户账号过短");
         }
         if (password.length() < 8 || checkPassword.length() < 8)
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "用户密码过短");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户密码过短");
         if (!password.equals(checkPassword))
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "两次输入的密码不一致");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "两次输入的密码不一致");
         //2.查看是否重复
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("userAccount", userAccount);
         long count = this.baseMapper.selectCount(userQueryWrapper);
         if (count > 0) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "账号重复");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号重复");
         }
         //3.加密
         String encryptPassword = getEncryptPassword(password);
@@ -78,12 +78,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     public UserLoginVO userLogin(String userAccount, String userPassword, HttpServletRequest request) {
         //1.校验
         if (StrUtil.hasBlank(userAccount, userPassword)) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "参数为空");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "参数为空");
         }
         if (userAccount.length() < 4)
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "用户账号过短");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户账号过短");
         if (userPassword.length() < 8)
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "用户密码过短");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户密码过短");
         //2.加密
         String encryptPassword = getEncryptPassword(userPassword);
         //3.查询
@@ -93,7 +93,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         User user = this.baseMapper.selectOne(userQueryWrapper);
         if (user == null) {
             log.info("用户不存在或密码错误");
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "用户不存在或密码错误");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户不存在或密码错误");
         }
         //记录登录态
         request.getSession().setAttribute(USER_LOGIN_STATE, user);
@@ -107,12 +107,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         Object userObj = request.getSession().getAttribute(USER_LOGIN_STATE);
         User currentUser = (User)userObj;
         if (currentUser == null || currentUser.getId() == null){
-            throw new BusinessExcepion(ErrorCode.NOT_LOGIN_ERROR);
+            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
         }
         Long id = currentUser.getId();
         currentUser = this.getById(id);
         if (currentUser == null) {
-            throw new BusinessExcepion(ErrorCode.NOT_LOGIN_ERROR);
+            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR);
         }
         return currentUser;
     }
@@ -121,7 +121,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     public boolean userLogout(HttpServletRequest request) {
         Object object = request.getSession().getAttribute(USER_LOGIN_STATE);
         if (object == null) {
-            throw new BusinessExcepion(ErrorCode.OPERATION_ERROR, "未登录");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "未登录");
         }
         //移除登录态
         request.getSession().removeAttribute(USER_LOGIN_STATE);
@@ -176,7 +176,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     @Override
     public QueryWrapper<User> getQueryWrapper(UserQueryRequest userQueryRequest) {
         if (userQueryRequest == null) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR, "请求参数为空");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请求参数为空");
         }
         Long id = userQueryRequest.getId();
         String userAccount = userQueryRequest.getUserAccount();
@@ -194,6 +194,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         queryWrapper.orderBy(StrUtil.isNotEmpty(sortField), sortOrder.equals("ascend"), sortField);
         return queryWrapper;
     }
+
+    @Override
+    public boolean isAdmin(User user) {
+        return user != null && UserRoleEnum.ADMIN.getValue().equals(user.getUserRole());
+    }
+
+
+
+
 
 
 }

@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @Slf4j
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(BusinessExcepion.class)
-    public BaseResponse<?> businessExceptionHandler(BusinessExcepion e) {
+    @ExceptionHandler(BusinessException.class)
+    public BaseResponse<?> businessExceptionHandler(BusinessException e) {
         log.info("BusinessException", e);
         return ResultUtils.error(e.getCode(),e.getMessage());
     }

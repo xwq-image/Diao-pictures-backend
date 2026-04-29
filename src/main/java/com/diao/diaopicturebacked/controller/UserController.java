@@ -7,7 +7,7 @@ import com.diao.diaopicturebacked.common.BaseResponse;
 import com.diao.diaopicturebacked.common.DeleteRequest;
 import com.diao.diaopicturebacked.common.ResultUtils;
 import com.diao.diaopicturebacked.constant.UserConstant;
-import com.diao.diaopicturebacked.exception.BusinessExcepion;
+import com.diao.diaopicturebacked.exception.BusinessException;
 import com.diao.diaopicturebacked.exception.ErrorCode;
 import com.diao.diaopicturebacked.exception.ThrowUtils;
 import com.diao.diaopicturebacked.model.dto.user.*;
@@ -106,7 +106,7 @@ public class UserController {
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest deleteRequest) {
         if (deleteRequest == null || deleteRequest.getId() <= 0) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR);
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         boolean b = userService.removeById(deleteRequest.getId());
         ThrowUtils.throwIf(!b, ErrorCode.OPERATION_ERROR);
@@ -120,7 +120,7 @@ public class UserController {
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest) {
         if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
-            throw new BusinessExcepion(ErrorCode.PARAMS_ERROR);
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User user = new User();
         BeanUtils.copyProperties(userUpdateRequest, user);
