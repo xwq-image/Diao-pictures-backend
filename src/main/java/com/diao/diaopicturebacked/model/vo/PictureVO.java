@@ -76,6 +76,18 @@ public class PictureVO implements Serializable {
      */
     private Long userId;
 
+    private Integer reviewStatus;
+
+    private String reviewMessage;
+
+    private Long reviewerId;
+
+    private Date reviewTime;
+
+    private Long spaceId;
+
+    private String thumbnailUrl;
+
     /**
      * 创建时间
      */
